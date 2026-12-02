@@ -6,6 +6,8 @@ from PySide6.QtGui import QPainter, QColor, QPainterPath, QGuiApplication, QPixm
 from PySide6.QtWidgets import QWidget
 
 import paths
+import topmost
+from logger import log
 from nominimize import NoMinimizeMixin
 from recorder import N_BANDS
 
@@ -79,11 +81,8 @@ SHADOW_STEPS = 12
 # -- por isso tambem reafirma na hora, via SetWinEventHook, toda vez
 # que QUALQUER janela vira a janela em primeiro plano (e o gatilho mais
 # comum de alguma coisa passar na frente da bolha).
+# Ate a 1.5.0 essa reafirmacao falhava sempre (erro 1400) -- ver topmost.py.
 TOPMOST_REASSERT_MS = 3000
-HWND_TOPMOST = -1
-SWP_NOMOVE = 0x0002
-SWP_NOSIZE = 0x0001
-SWP_NOACTIVATE = 0x0010
 
 EVENT_SYSTEM_FOREGROUND = 0x0003
 WINEVENT_OUTOFCONTEXT = 0x0000
@@ -209,6 +208,8 @@ class FloatingWidget(NoMinimizeMixin, QWidget):
         self._hover_timer.setSingleShot(True)
         self._hover_timer.timeout.connect(self._apply_hover_state)
 
+        self._buried = False
+        self._topmost_errors = set()
         self._topmost_timer = QTimer(self)
         self._topmost_timer.timeout.connect(self._reassert_topmost)
         self._topmost_timer.start(TOPMOST_REASSERT_MS)
@@ -226,13 +227,25 @@ class FloatingWidget(NoMinimizeMixin, QWidget):
 
     def _reassert_topmost(self):
         try:
-            hwnd = int(self.winId())
-            ctypes.windll.user32.SetWindowPos(
-                hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
-            )
-        except OSError:
-            pass
+            buried, error = topmost.reassert(int(self.winId()))
+        except Exception as e:
+            # antes a falha era engolida calada -- e a bolinha ficava
+            # escondida sem deixar rastro nenhum no log
+            self._log_topmost_once(f"Falha ao manter a bolinha no topo: {e!r}")
+            return
+        if buried and not self._buried:
+            log(f"Bolinha foi parar debaixo de outra janela ({buried}) -- trazendo de volta")
+        elif not buried and self._buried:
+            log("Bolinha de volta ao topo")
+        self._buried = bool(buried)
+        if error:
+            self._log_topmost_once(f"Windows recusou por a bolinha no topo (erro {error})")
+
+    def _log_topmost_once(self, message):
+        # roda a cada 3s e a cada troca de janela: so mensagem nova vai pro log
+        if message not in self._topmost_errors:
+            self._topmost_errors.add(message)
+            log(message)
 
     def _install_foreground_hook(self):
         # a referencia ao callback precisa ficar viva (guardada na

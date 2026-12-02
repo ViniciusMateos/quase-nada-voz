@@ -1,9 +1,8 @@
-import ctypes
-
 from PySide6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve, QPoint
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+import topmost
 from nominimize import NoMinimizeMixin
 
 from settings_dialog import AnimatedButton, _disable_dwm_transitions
@@ -13,9 +12,6 @@ GAP_FROM_BUBBLE = 10
 AUTO_HIDE_MS = 15000
 FADE_MS = 150
 PREVIEW_CHARS = 120
-
-_HWND_TOPMOST = -1
-_SWP_NOMOVE, _SWP_NOSIZE, _SWP_NOACTIVATE = 0x0002, 0x0001, 0x0010
 
 
 class TranscriptNotice(NoMinimizeMixin, QWidget):
@@ -150,11 +146,8 @@ class TranscriptNotice(NoMinimizeMixin, QWidget):
 
     def _reassert_topmost(self):
         try:
-            ctypes.windll.user32.SetWindowPos(
-                int(self.winId()), _HWND_TOPMOST, 0, 0, 0, 0,
-                _SWP_NOMOVE | _SWP_NOSIZE | _SWP_NOACTIVATE,
-            )
-        except OSError:
+            topmost.reassert(int(self.winId()))
+        except Exception:
             pass
 
     def _copy(self):

@@ -35,7 +35,7 @@ O app se atualiza sozinho: quando sair versão nova, ele avisa e atualiza com um
 
 **Instalar e desinstalar:** instalado, ele aparece em *Configurações do Windows > Aplicativos > Aplicativos instalados* como "Quase Nada Voz", e dá pra desinstalar por lá. Ou, sem sair do app, em **Configurações > Desinstalar o app** — aí você escolhe se apaga também seu login, histórico e configurações (sem marcar, reinstalar volta com tudo como estava). Quem recusou instalar na primeira vez tem um botão **Instalar neste computador** no mesmo lugar.
 
-**A bolinha não minimiza:** `Win+D` ("mostrar área de trabalho") e o "minimizar tudo" do Windows mandam minimizar em toda janela aberta, e a bolinha ia junto — ela desaparecia da tela e parecia que o app tinha morrido sozinho. Agora ela ignora os dois.
+**A bolinha fica na frente de tudo, inclusive no `Win+D`:** às vezes o Windows tira ela do "sempre no topo" e ela vai parar atrás das janelas comuns — aí o `Win+D` ("mostrar área de trabalho") cobria ela junto e parecia que o app tinha fechado. Agora ela percebe e volta pra frente sozinha, em até 3 segundos ou na próxima troca de janela, sem roubar o foco de onde você está digitando. O "minimizar tudo" do Windows também não leva ela junto.
 
 **Sobre a senha:** fica salva localmente sem criptografia (é o jeito mais simples de automatizar o login) — qualquer processo com acesso ao seu usuário Windows consegue ler. E como isso usa os endpoints internos do site da OpenAI (não é API oficial), pode violar os termos de uso deles e pode quebrar se a OpenAI mudar o login.
 

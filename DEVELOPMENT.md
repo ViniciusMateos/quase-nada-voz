@@ -204,16 +204,34 @@ Três detalhes que não são óbvios:
 - **Desinstalar com o app aberto pede pra ele fechar direito**, sinalizando um evento nomeado do Windows (`QUIT_EVENT_NAME`) que o app espera numa thread (`_watch_quit_request`). `taskkill /F` é só o plano B: matando o processo, a pasta temporária do PyInstaller (centenas de MB) ficaria órfã no `%TEMP%`.
 - **Não dá pra matar por nome de imagem.** No `.exe` onefile, o bootloader do PyInstaller é um processo *pai* com o mesmo nome do app — o `taskkill /IM` derrubaria o nosso também, no meio do desinstalar. Por isso `_instance_pids()` monta a árvore de processos (Toolhelp32) e exclui a própria linhagem.
 
+## Sempre no topo
+
+A bolinha e o aviso preso nela (`overlay.py`, `notice.py`) pedem o "sempre no topo" ao Qt (`WindowStaysOnTopHint`), e `topmost.reassert()` reafirma a cada 3s (`TOPMOST_REASSERT_MS`) e toda vez que qualquer janela vem pro primeiro plano (gancho `SetWinEventHook` em `overlay.py`).
+
+Até a 1.5.0 essa reafirmação **falhava sempre**: o `SetWindowPos` era chamado pelo `ctypes.windll` cru, sem `argtypes`, e o ctypes passava o `HWND_TOPMOST` (-1) como int de 32 bits num parâmetro de 64. O Windows recebia um handle que não existe e devolvia erro 1400 — e ninguém olhava o retorno. A bolinha só ficava no topo pelo pedido inicial do Qt.
+
+Quando alguma coisa tira ela da faixa do topo, ela continua marcada como topmost mas fica no meio das janelas comuns (visto em 02/12: debaixo do VS Code, Chrome, Parsec e WhatsApp). Não está claro o que dispara isso — as barras do próprio Explorer foram pro mesmo lugar junto, então é coisa do sistema; troca de tela pelo Parsec é o suspeito. E o `Win+D` traz a área de trabalho pra frente das janelas comuns: cobria a bolinha, e parecia que o app tinha fechado.
+
+`topmost.reassert()`:
+
+- chama `SetWindowPos` com os tipos declarados;
+- confere se tem janela comum, visível e não escondida pelo DWM (*cloaked*) acima dela (`buried_under`); se continuar enterrada depois do `HWND_TOPMOST`, tira da faixa (`HWND_NOTOPMOST`) e põe de volta;
+- devolve o que estava por cima e o erro, pro `overlay.py` registrar no log ("Bolinha foi parar debaixo de outra janela (…)" / "Bolinha de volta ao topo"; erro do Windows só uma vez por mensagem).
+
+**Regra pra qualquer chamada nova à API do Windows:** declare `argtypes` e `restype`. Sem isso, `HWND`, ponteiros e handles especiais negativos chegam truncados, e a falha é silenciosa.
+
 ## Janelas que não minimizam
 
-A bolinha e o aviso preso nela (`overlay.py`, `notice.py`) usam o `NoMinimizeMixin` (`nominimize.py`). Elas não têm botão de minimizar, não aparecem na barra de tarefas e o app não tem pra onde "voltar" se sumirem — mas `Win+D` e o "minimizar tudo" não fazem essa distinção: mandam minimizar em toda janela de primeiro nível. A bolinha ia junto, e isso parecia o app morrendo sozinho.
+A bolinha e o aviso preso nela também usam o `NoMinimizeMixin` (`nominimize.py`). Elas não têm botão de minimizar, não aparecem na barra de tarefas e o app não tem pra onde "voltar" se sumirem — mas o "minimizar tudo" não faz essa distinção.
 
 Os dois caminhos do Windows são tratados:
 
 - `WM_SYSCOMMAND`/`SC_MINIMIZE` (menu da janela, atalhos): engolido no `nativeEvent`, nem começa a minimizar.
-- `ShowWindow(SW_MINIMIZE)` direto, que é o que o shell usa no `Win+D`: não dá pra vetar — chega como `WM_SIZE`/`SIZE_MINIMIZED` com o estrago feito, e aí desfaz no próximo giro do loop de eventos (desfazer dentro do próprio handler não funciona: o Windows ainda está no meio da troca de estado).
+- `ShowWindow(SW_MINIMIZE)` direto: não dá pra vetar — chega como `WM_SIZE`/`SIZE_MINIMIZED` com o estrago feito, e aí desfaz no próximo giro do loop de eventos (desfazer dentro do próprio handler não funciona: o Windows ainda está no meio da troca de estado).
 
 Volta sempre com `SW_SHOWNOACTIVATE`, nunca `SW_RESTORE`/`show()`: restaurar normal roubaria o foco de onde você está digitando.
+
+Esse mixin nasceu achando que o `Win+D` minimizava a bolinha. No teste de 02/12 o `Win+D` não mandou mensagem nenhuma de minimizar pra ela — o sumiço era ela fora da faixa do topo (seção acima). O mixin fica como defesa pro "minimizar tudo".
 
 ## Observações técnicas
 

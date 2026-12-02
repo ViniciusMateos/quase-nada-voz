@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.1] — 2026-12-02
+
+### Corrigido
+- fix: **a bolinha volta a ficar na frente de tudo — e não some mais no `Win+D`**. O app tentava trazer ela pra frente a cada 3 segundos e a cada troca de janela, mas o pedido ia num formato que o Windows recusava, calado, desde sempre. Quando o Windows tirava ela do "sempre no topo", ela ficava atrás das janelas abertas — e o `Win+D` cobria ela junto, parecendo que o app tinha fechado. Agora ela percebe e volta pra frente sozinha, e o log registra quando isso acontece
+
 ## [1.5.0] — 2026-11-05
 
 ### Adicionado
